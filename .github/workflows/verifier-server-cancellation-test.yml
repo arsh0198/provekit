@@ -1,0 +1,52 @@
+name: verifier-server cancellation and concurrency test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cancellation-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build verifier server and fixture tools
+        run: |
+          cargo build --release --locked -p verifier-server -p provekit-cli
+          cargo build --release --locked -p verifier-server --example proof_to_json
+
+      - name: Generate repository PKV and proof fixture
+        run: |
+          mkdir -p target/cancellation-test-fixtures
+          cargo run --release --locked -p provekit-cli -- prepare noir-examples/basic-4 \
+            --pkp target/cancellation-test-fixtures/basic-4.pkp \
+            --pkv target/cancellation-test-fixtures/basic-4.pkv
+          cargo run --release --locked -p provekit-cli -- prove \
+            --prover target/cancellation-test-fixtures/basic-4.pkp \
+            --input noir-examples/basic-4/Prover.toml \
+            --out target/cancellation-test-fixtures/basic-4.np
+          cargo run --release --locked -p provekit-cli -- verify \
+            --verifier target/cancellation-test-fixtures/basic-4.pkv \
+            --proof target/cancellation-test-fixtures/basic-4.np
+          cargo run --release --locked -p verifier-server --example proof_to_json -- \
+            target/cancellation-test-fixtures/basic-4.np \
+            > target/cancellation-test-fixtures/basic-4-proof.json
+
+      - name: Run deterministic loopback cancellation test
+        run: |
+          python3 tooling/verifier-server/tests/cancellation_limit_harness.py \
+            target/release/verifier-server \
+            target/cancellation-test-fixtures/basic-4.pkv \
+            target/cancellation-test-fixtures/basic-4-proof.json \
+            | tee cancellation-limit-test.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verifier-server-cancellation-test-log
+          path: cancellation-limit-test.log
+          if-no-files-found: ignore
