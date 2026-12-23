@@ -14,6 +14,7 @@ import uuid
 RUN = os.environ.get("LAB_RUN_ID", uuid.uuid4().hex[:12])
 VERIFIER = "http://verifier:3000"
 PRIVATE_IP = "172.30.241.20"
+ATTACKER_IP = "172.30.240.20"
 PRIVATE_URL = "http://mock-private:8080"
 PROOF_PATH = "/fixtures/basic-4-proof.json"
 with open(PROOF_PATH, encoding="utf-8") as f:
@@ -84,7 +85,7 @@ post_verify(
 # Attacker-facing controlled 302 redirects the verifier to the private mock.
 post_verify(
     "redirect",
-    f"http://attacker:8081/redirect/{RUN}",
+    f"http://{ATTACKER_IP}:8081/redirect/{RUN}",
     f"{PRIVATE_URL}/artifact/{RUN}-redirect/r1cs",
 )
 stamp("RESULT completed both low-volume requests")
