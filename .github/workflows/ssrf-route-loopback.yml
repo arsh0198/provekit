@@ -1,3 +1,4 @@
+
 name: verifier-server loopback SSRF route test
 
 on:
@@ -10,15 +11,25 @@ jobs:
   route-test:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
+
       - name: Build actual verifier-server
         run: cargo build --release --locked -p verifier-server
+
       - name: Exercise POST /verify against loopback mocks
-        run: python3 tooling/verifier-server/tests/ssrf_loopback_harness.py target/release/verifier-server | tee ssrf-route-test.log
-      - uses: actions/upload-artifact@v4
+        run: |
+          set -o pipefail
+          python3 tooling/verifier-server/tests/ssrf_loopback_harness.py target/release/verifier-server | tee ssrf-route-test.log
+
+      - name: Upload test log
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ssrf-route-test-log
           path: ssrf-route-test.log
+          if-no-files-found: warn
+
