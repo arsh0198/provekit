@@ -1,0 +1,14 @@
+ Container provekit-private-ssrf-51423706011-1-verifier-1 Running 
+ Container provekit-private-ssrf-51423706011-1-mock-private-1 Running 
+ Container provekit-private-ssrf-51423706011-1-verifier-1 Waiting 
+ Container provekit-private-ssrf-51423706011-1-verifier-1 Healthy 
+ Container provekit-private-ssrf-51423706011-1-attacker-run-6132d82ce439 Creating 
+ Container provekit-private-ssrf-51423706011-1-attacker-run-6132d82ce439 Created 
+2026-12-23T20:08:27.759144+00:00 RUN_ID=49e4900600c3
+2026-12-23T20:08:27.772183+00:00 verifier health HTTP 200 body='{"status":"healthy","timestamp":"2026-12-23T20:08:27.771776248+00:00","version":"1.0.0"}'
+2026-12-23T20:08:27.772300+00:00 NEGATIVE_CONTROL direct private mock connection blocked: OSError: [Errno 101] Network unreachable
+2026-12-23T20:08:27.773682+00:00 POST /verify label=direct request_id=private-ssrf-49e4900600c3-direct pkvUrl=http://mock-private:8080/artifact/49e4900600c3-direct/pkv r1csUrl=http://mock-private:8080/artifact/49e4900600c3-direct/r1cs
+2026-12-23T20:08:27.805384+00:00 response label=direct HTTP 500 body='{"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T20:08:27.804830359+00:00"}}'
+2026-12-23T20:08:27.806889+00:00 POST /verify label=redirect request_id=private-ssrf-49e4900600c3-redirect pkvUrl=http://attacker:8081/redirect/49e4900600c3 r1csUrl=http://mock-private:8080/artifact/49e4900600c3-redirect/r1cs
+2026-12-23T20:08:32.827900+00:00 response label=redirect HTTP 502 body='{"error":{"code":"DOWNLOAD_FAILED","message":"Download failed: Failed to download ProveKit Verifier: error sending request for url (http://attacker:8081/redirect/49e4900600c3)","timestamp":"2026-12-23T20:08:32.827283487+00:00"}}'
+2026-12-23T20:08:32.828049+00:00 RESULT completed both low-volume requests

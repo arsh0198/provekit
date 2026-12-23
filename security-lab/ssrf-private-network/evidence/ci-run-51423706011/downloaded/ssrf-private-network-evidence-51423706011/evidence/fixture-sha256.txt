@@ -1,0 +1,3 @@
+650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b  security-lab/ssrf-private-network/fixtures/basic-4.pkv
+b9dedaf23c9d978a4073071e5701531be921a23429423cb918e38747eb6455d5  security-lab/ssrf-private-network/fixtures/basic-4.np
+ca6c1759d543d55f1b6767c83825786aae6cab3599f7bbfdb2a3d34b3813b403  security-lab/ssrf-private-network/fixtures/basic-4-proof.json

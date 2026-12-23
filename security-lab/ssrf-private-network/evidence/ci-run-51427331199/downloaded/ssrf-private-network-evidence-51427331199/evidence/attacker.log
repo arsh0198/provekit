@@ -1,0 +1,15 @@
+ Container provekit-private-ssrf-51427331199-1-verifier-1 Running 
+ Container provekit-private-ssrf-51427331199-1-mock-private-1 Running 
+ Container provekit-private-ssrf-51427331199-1-verifier-1 Waiting 
+ Container provekit-private-ssrf-51427331199-1-verifier-1 Healthy 
+ Container provekit-private-ssrf-51427331199-1-attacker-run-c14d82b55795 Creating 
+ Container provekit-private-ssrf-51427331199-1-attacker-run-c14d82b55795 Created 
+2026-12-23T20:25:31.614084+00:00 RUN_ID=734d18d1de47
+2026-12-23T20:25:31.772366+00:00 verifier health HTTP 200 body='{"status":"healthy","timestamp":"2026-12-23T20:25:31.771975939+00:00","version":"1.0.0"}'
+2026-12-23T20:25:31.772457+00:00 NEGATIVE_CONTROL direct private mock connection blocked: OSError: [Errno 101] Network unreachable
+2026-12-23T20:25:31.773749+00:00 POST /verify label=direct request_id=private-ssrf-734d18d1de47-direct pkvUrl=http://mock-private:8080/artifact/734d18d1de47-direct/pkv r1csUrl=http://mock-private:8080/artifact/734d18d1de47-direct/r1cs
+2026-12-23T20:25:31.803889+00:00 response label=direct HTTP 500 body='{"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T20:25:31.803514792+00:00"}}'
+2026-12-23T20:25:31.805110+00:00 POST /verify label=redirect request_id=private-ssrf-734d18d1de47-redirect pkvUrl=http://172.30.240.20:8081/redirect/734d18d1de47 r1csUrl=http://mock-private:8080/artifact/734d18d1de47-redirect/r1cs
+2026-12-23T20:25:31.818329+00:00 redirect_server GET /redirect/734d18d1de47 -> 302 http://mock-private:8080/artifact/734d18d1de47-redirect/pkv
+2026-12-23T20:25:31.833882+00:00 response label=redirect HTTP 500 body='{"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T20:25:31.833608625+00:00"}}'
+2026-12-23T20:25:31.833969+00:00 RESULT completed both low-volume requests

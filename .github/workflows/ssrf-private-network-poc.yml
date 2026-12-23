@@ -2,13 +2,6 @@ name: Isolated verifier private-network SSRF PoC
 
 on:
   workflow_dispatch:
-  push:
-    branches: [investigation/verifier-attack-surface]
-    paths:
-      - '.github/workflows/ssrf-private-network-poc.yml'
-      - 'security-lab/ssrf-private-network/**'
-      - 'tooling/cli/**'
-      - 'noir-examples/basic-4/**'
 
 permissions:
   contents: read

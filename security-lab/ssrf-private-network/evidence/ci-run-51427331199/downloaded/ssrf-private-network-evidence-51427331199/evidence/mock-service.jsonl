@@ -1,0 +1,4 @@
+{"method": "GET", "path": "/artifact/734d18d1de47-direct/pkv", "source_ip": "172.30.241.10", "timestamp_utc": "2026-12-23T20:25:31.788487+00:00"}
+{"method": "GET", "path": "/artifact/734d18d1de47-direct/r1cs", "source_ip": "172.30.241.10", "timestamp_utc": "2026-12-23T20:25:31.801652+00:00"}
+{"method": "GET", "path": "/artifact/734d18d1de47-redirect/pkv", "source_ip": "172.30.241.10", "timestamp_utc": "2026-12-23T20:25:31.819250+00:00"}
+{"method": "GET", "path": "/artifact/734d18d1de47-redirect/r1cs", "source_ip": "172.30.241.10", "timestamp_utc": "2026-12-23T20:25:31.831761+00:00"}
