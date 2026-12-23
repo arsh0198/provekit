@@ -78,12 +78,12 @@ jobs:
       - name: Run deterministic loopback cancellation test
         run: |
           set -o pipefail
-          python3 tooling/verifier-server/tests/cancellation_limit_harness.py \
+          python3 FINAL_POC/cancellation_limit_harness.py \
             target/release/verifier-server \
             target/cancellation-test-fixtures/basic-4.pkv \
             target/cancellation-test-fixtures/basic-4-proof.json \
             | tee cancellation-limit-test.log
-          python3 tooling/verifier-server/tests/resource_lifetime_harness.py \
+          python3 FINAL_POC/resource_lifetime_harness.py \
             target/release/verifier-server \
             target/cancellation-test-fixtures/basic-4.pkv \
             target/cancellation-test-fixtures/basic-4-proof.json \

@@ -37,4 +37,4 @@ The listener binds to `0.0.0.0:3000` by default (`main.rs:44-54`, `config.rs:61-
 
 The cancellation boundary PoC is `tooling/verifier-server/tests/cancellation_limit_harness.py`. It uses a repository-generated proof and PKV plus a single `127.0.0.1` mock server. The GitHub Actions workflow is `.github/workflows/ssrf-route-loopback.yml`, dispatchable with `suite=cancellation`. It builds the actual server and repository fixture tools, then runs the harness. No production, third-party, cloud metadata, or internal network target is used.
 
-The hosted cancellation run was still building when this report was prepared. See `VERIFIER_SERVER_FINDINGS.md` for current status and the exact log location. Dynamic confirmation remains open.
+Run #8 confirmed post-timeout artifact work and semaphore overlap. The bounded three-request follow-up is in `tooling/verifier-server/tests/resource_lifetime_harness.py` and run #9; see `FINAL_SECURITY_ASSESSMENT.md` for the impact and policy assessment.

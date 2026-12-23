@@ -1,0 +1,41 @@
+GitHub Actions run: https://github.com/arsh0198/provekit/actions/runs/51396747307
+Job: cancellation-test (158805245005)
+Checked-out commit: 09b731f9611b4ac945c051fdd500e49081f09562
+Conclusion: success
+The mock server and actual verifier-server bound to loopback addresses only.
+
+Prior two-request cancellation case in the same run:
+2026-12-23T17:51:30.243+00:00 REQUEST timed_out_A pkvUrl=http://127.0.0.1:44791/slow.pkv r1csUrl=http://127.0.0.1:44791/r1cs-A.json proof_json_sha256=f5a0f80b566f88fe20cf2376ba370e26ad85137051b9e2fa567218f8f65f96dd
+2026-12-23T17:51:32.247+00:00 RESPONSE timed_out_A status=408 body=""
+2026-12-23T17:51:32.248+00:00 REQUEST request_B pkvUrl=http://127.0.0.1:44791/fast.pkv r1csUrl=http://127.0.0.1:44791/r1cs-B.json proof_json_sha256=f5a0f80b566f88fe20cf2376ba370e26ad85137051b9e2fa567218f8f65f96dd
+2026-12-23T17:51:32.258+00:00 MOCK GET /fast.pkv
+2026-12-23T17:51:32.267+00:00 RESPONSE request_B status=500 body={"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T17:51:32.267737676+00:00"}}
+2026-12-23T17:51:35.256+00:00 MOCK slow body sent /slow.pkv bytes=823 sha256=650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b
+2026-12-23T17:51:35.264+00:00 MOCK GET /r1cs-A.json
+2026-12-23T17:51:35.266+00:00 ASSERTIONS=PASS (post-timeout artifact work and semaphore overlap observed)
+
+Bounded lifetime configuration and fixture hashes:
+2026-12-23T17:51:35.919+00:00 TEST_CONFIG {"body_delay_seconds":8,"pkv_sha256":"650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b","proof_sha256":"f5a0f80b566f88fe20cf2376ba370e26ad85137051b9e2fa567218f8f65f96dd","request_timeout_seconds":2,"requests":3,"semaphore_limit":1}
+
+Exact requests and timeout results:
+2026-12-23T17:51:35.921+00:00 REQUEST bounded_1 pkvUrl=http://127.0.0.1:34151/slow-1.pkv r1csUrl=http://127.0.0.1:34151/r1cs-1.json proof_json_sha256=f5a0f80b566f88fe20cf2376ba370e26ad85137051b9e2fa567218f8f65f96dd
+2026-12-23T17:51:37.924+00:00 TIMEOUT_OBSERVED bounded_1 HTTP 408
+2026-12-23T17:51:37.925+00:00 REQUEST bounded_2 pkvUrl=http://127.0.0.1:34151/slow-2.pkv r1csUrl=http://127.0.0.1:34151/r1cs-2.json proof_json_sha256=f5a0f80b566f88fe20cf2376ba370e26ad85137051b9e2fa567218f8f65f96dd
+2026-12-23T17:51:39.928+00:00 TIMEOUT_OBSERVED bounded_2 HTTP 408
+2026-12-23T17:51:39.929+00:00 REQUEST bounded_3 pkvUrl=http://127.0.0.1:34151/slow-3.pkv r1csUrl=http://127.0.0.1:34151/r1cs-3.json proof_json_sha256=f5a0f80b566f88fe20cf2376ba370e26ad85137051b9e2fa567218f8f65f96dd
+2026-12-23T17:51:41.932+00:00 TIMEOUT_OBSERVED bounded_3 HTTP 408
+
+Late mock events:
+2026-12-23T17:51:43.933+00:00 slow body sent /slow-1.pkv bytes=823 sha256=650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b; GET /r1cs-1.json
+2026-12-23T17:51:45.935+00:00 slow body sent /slow-2.pkv bytes=823 sha256=650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b; GET /r1cs-2.json
+2026-12-23T17:51:47.939+00:00 slow body sent /slow-3.pkv bytes=823 sha256=650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b; GET /r1cs-3.json
+R1CS marker body: 27 bytes, SHA-256 110f60f9875278227cda5227ddfee95ff8221388614ecf3d35ec2683379e4850
+
+2026-12-23T17:51:48.450+00:00 RESOURCE_SUMMARY {"incomplete_slow_bodies_started":3,"late_r1cs_gets":3,"peak_simultaneous_incomplete_mock_bodies":3,"requests_timed_out":3,"rss_sample_count":252,"server_rss_final_kib":20716,"server_rss_initial_kib":776,"server_rss_peak_kib":20716,"slow_bodies_finished":3}
+2026-12-23T17:51:48.450+00:00 ASSERTIONS=PASS (3-request bound observed; all mock downloads drained)
+
+Temporary artifact roots reported in the server log (both removed by harness cleanup):
+- /tmp/provekit-cancellation-limit-89fm6n3q/
+- /tmp/provekit-resource-lifetime-un7ywjq2/
+
+The RSS sampler first observed the process at 776 KiB and later recorded 20,716 KiB as both peak and final. This includes process startup/runtime allocation. The test does not attribute that difference to the three pending downloads and does not claim memory exhaustion. The route's 500 responses are caused by the known disabled gnark parameter export after local artifact work; they do not show a proof decision.
