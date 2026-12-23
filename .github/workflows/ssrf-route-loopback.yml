@@ -1,5 +1,5 @@
 
-name: verifier-server loopback route and cache test
+name: verifier-server cache impact experiment
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  route-test:
+  cache-impact:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -17,19 +17,42 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Build actual verifier-server
-        run: cargo build --release --locked -p verifier-server
+      - name: Build server, CLI, and proof JSON adapter
+        run: |
+          cargo build --release --locked -p verifier-server -p provekit-cli
+          cargo build --release --locked -p verifier-server --example proof_to_json
 
-      - name: Exercise POST /verify and PKV-key cache alias against loopback mocks
+      - name: Generate and validate repository example artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p target/cache-impact-fixtures
+          cargo run --release --locked -p provekit-cli -- prepare noir-examples/basic-4 \
+            --pkp target/cache-impact-fixtures/basic-4.pkp \
+            --pkv target/cache-impact-fixtures/basic-4.pkv
+          cargo run --release --locked -p provekit-cli -- prove \
+            --prover target/cache-impact-fixtures/basic-4.pkp \
+            --input noir-examples/basic-4/Prover.toml \
+            --out target/cache-impact-fixtures/basic-4.np
+          cargo run --release --locked -p provekit-cli -- verify \
+            --verifier target/cache-impact-fixtures/basic-4.pkv \
+            --proof target/cache-impact-fixtures/basic-4.np
+          cargo run --release --locked -p verifier-server --example proof_to_json -- \
+            target/cache-impact-fixtures/basic-4.np \
+            > target/cache-impact-fixtures/basic-4-proof.json
+
+      - name: Compare stale-cache and clean-cache route behavior using loopback
         run: |
           set -o pipefail
-          python3 tooling/verifier-server/tests/ssrf_loopback_harness.py target/release/verifier-server | tee ssrf-route-test.log
+          python3 tooling/verifier-server/tests/cache_impact_harness.py \
+            target/release/verifier-server \
+            target/cache-impact-fixtures/basic-4.pkv \
+            target/cache-impact-fixtures/basic-4-proof.json | tee cache-impact-test.log
 
       - name: Upload test log
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ssrf-route-cache-test-log
-          path: ssrf-route-test.log
+          name: verifier-cache-impact-log
+          path: cache-impact-test.log
           if-no-files-found: warn
 
