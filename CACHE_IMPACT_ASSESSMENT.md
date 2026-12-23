@@ -2,7 +2,7 @@
 
 ## Verdict: NOT EXPLOITABLE / INCONCLUSIVE
 
-The PKV-only cache key and cross-request R1CS reuse are confirmed. The cache is shared by all requests using one server process and configured artifact directory; it has no tenant component. However, in this checkout, the route always returns an internal error before it launches the Go verifier. The separate `r1cs.json` file is not consumed by the Rust verification path, and the only code path that passes it to a consumer is unreachable. Therefore this cache inconsistency does not currently demonstrate incorrect proof acceptance or rejection through `/verify`. The present impact is a latent correctness risk if the disabled recursive-verification path is restored, not a demonstrated security impact.
+The PKV-only cache key and cross-request R1CS reuse are confirmed. The stronger valid-proof run completed successfully on GitHub Actions run #6, commit `268875cb83ded428e18d7121987965af3079b314`. It established artifact selection and a clean-cache baseline, but it did not establish a verification decision: all three HTTP requests returned the same generic 500 after PKV deserialization, before the unavailable gnark parameter generation could launch the Go verifier. The cache is shared by all requests using one server process and configured artifact directory; it has no tenant component. However, in this checkout, the route always returns an internal error before it launches the Go verifier. The separate `r1cs.json` file is not consumed by the Rust verification path, and the only code path that passes it to a consumer is unreachable. Therefore this cache inconsistency does not currently demonstrate incorrect proof acceptance or rejection through `/verify`. The present impact is a latent correctness risk if the disabled recursive-verification path is restored, not a demonstrated security impact.
 
 No claim of poisoning, bypass, false acceptance, or a valid-proof rejection is made.
 
@@ -80,8 +80,39 @@ python3 tooling/verifier-server/tests/cache_impact_harness.py \
   target/cache-impact-fixtures/basic-4-proof.json
 ```
 
+## Route-level evidence (GitHub Actions run #6)
+
+Run: [verifier-server cache impact experiment, run #6](https://github.com/arsh0198/provekit/actions/runs/51386413375), branch `investigation/cache-impact`, commit `268875cb83ded428e18d7121987965af3079b314`. The workflow completed successfully. Its uploaded full log is available as the `verifier-cache-impact-log` artifact from that run.
+
+The workflow generated `noir-examples/basic-4` artifacts using the repository CLI and successfully ran the CLI verifier before the route test. Fixture sizes and SHA-256 values:
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `basic-4.pkv` | 823 | `650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b` |
+| `basic-4-proof.json` | — | `0eb7ea373eac45bc5c685f91e07265578ad32db459663e5dda0243274e579bb0` |
+| R1CS marker A | 44 | `eee915ce1dd1a00b4ef84bc36381f7b19378e048732068548eff09b06091baec` |
+| R1CS marker B | 44 | `c3954924f441bf82217da88529d17bc999b761aaa75090c4347d6dc9c7e05197` |
+
+Each POST used `Content-Type: application/json` and the following exact field shape (the `np` value was the same valid proof JSON in all requests; its full bytes are represented by the proof JSON SHA-256 above and retained in the uploaded workflow log):
+
+```json
+{"pkvUrl":"<case-specific loopback URL>","r1csUrl":"<case-specific loopback URL>","np":<basic-4 proof JSON>,"metadata":{"requestId":"<case>"}}
+```
+
+Loopback URLs and observations (timestamps UTC):
+
+| Case | Started | `pkvUrl` | `r1csUrl` | Mock GETs | `/verify` result |
+| --- | --- | --- | --- | --- | --- |
+| Request A | 2026-12-23T17:01:13.486Z | `http://127.0.0.1:34779/shared.pkv` | `http://127.0.0.1:34779/r1cs-A.json` | server 1: `/shared.pkv` at `17:01:13.502Z`, 823 B, PKV hash above; `/r1cs-A.json` at `17:01:13.510Z`, 44 B, marker A hash. server 2: none. | HTTP 500 at `17:01:13.511636286Z`; `{"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T17:01:13.511636286+00:00"}}` |
+| Request B, stale cache | 2026-12-23T17:01:13.511Z | `http://127.0.0.1:34779/shared.pkv` (same exact PKV URL) | `http://127.0.0.1:32807/r1cs-B.json` | server 1: none; server 2: none. The server logs `R1CS already exists in cache` for the shared cache path. | HTTP 500 at `17:01:13.514891549Z`; `{"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T17:01:13.514891549+00:00"}}` |
+| Clean-cache baseline | 2026-12-23T17:01:13.515Z | `http://127.0.0.1:34779/clean-baseline.pkv` (same PKV bytes, distinct URL) | `http://127.0.0.1:32807/r1cs-B.json` | server 1: `/clean-baseline.pkv` at `17:01:13.526Z`, 823 B, same PKV hash; server 2: `/r1cs-B.json` at `17:01:13.533Z`, 44 B, marker B hash. | HTTP 500 at `17:01:13.534614048Z`; `{"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T17:01:13.534614048+00:00"}}` |
+
+The actual temporary artifact root was `/tmp/provekit-cache-impact-ryzc0z16`. The shared PKV URL hashed to cache key `1fc7b2c767abf194de4be6763e911af908812ca80196a0a9377f015490ee27b0`, yielding `.../1fc7b2c767abf194de4be6763e911af908812ca80196a0a9377f015490ee27b0`. The clean-baseline PKV URL hashed to `c542fb7eb7c570afd94b9cf9b823187689437cc7c3a28508e8d6a4006a3083ef`, yielding the corresponding distinct directory.
+
+At the end, cached `verifier.pkv` was the same PKV hash in both directories. Shared `r1cs.json` was marker A hash `eee915...91baec`; clean-baseline `r1cs.json` was marker B hash `c39549...05197`. The harness printed `ASSERTIONS=PASS (download/cache facts only)` and `CACHE_CLEANUP=done`; its temporary directory was removed. This directly confirms the stale R1CS selection and proves the clean-cache baseline fetches B.
+
+The route logs show that the real proof JSON was decoded and the PKV was loaded successfully for all three requests. They then returned generic 500 responses. In source, the next verification stage calls an implementation that unconditionally errors before launching the Go verifier (see `tooling/verifier-server/src/services/verification.rs:40-55,70-85`). So the valid proof’s successful CLI verification is fixture validation only, not evidence that `/verify` accepted it. Also, the two R1CS bodies are intentionally distinct marker data, not valid gnark R1CS files, because the repository’s R1CS export path is disabled; no claim is made about what the Go verifier would decide if that path were restored.
+
 ## Evidence status and confidence
 
-The prior route-level cache run is [GitHub Actions run #4](https://github.com/arsh0198/provekit/actions/runs/51384328239), but it used the pre-alias commit and only used invalid verifier bytes. It confirms cache download behavior as described by the user, not verification impact.
-
-The stronger experiment is prepared in this local investigation branch, but it has not been executed here: this environment has no `cargo` binary. Therefore the generated valid-fixture route results, hashes, and logs are not available yet. Source confidence is high that the current route stops before external verification; dynamic confidence about the valid-fixture request sequence awaits the workflow run. The verdict remains **NOT EXPLOITABLE / INCONCLUSIVE** pending that execution, and the test itself cannot prove downstream R1CS mismatch semantics while the exporter is disabled.
+The earlier [GitHub Actions run #4](https://github.com/arsh0198/provekit/actions/runs/51384328239) established the cache alias with invalid verifier bytes. The stronger [run #6](https://github.com/arsh0198/provekit/actions/runs/51386413375) adds a valid repository PKV and proof, verifies the proof with the CLI, demonstrates the stale-cache and clean-cache download/hash outcomes, and confirms the route still fails before an actual proof decision. Confidence is high for the cache inconsistency and current route control flow. Whether stale R1CS could cause acceptance or rejection in a restored Go verification path remains untested and inconclusive.
