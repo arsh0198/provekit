@@ -36,7 +36,7 @@ class MockHandler(BaseHTTPRequestHandler):
         event = {"time": stamp(), "path": self.path, "kind": "get_started"}
         self.server.events.append(event)
         print(f"{stamp()} MOCK {json.dumps(event, sort_keys=True)}", flush=True)
-        if self.path == "/slow.pkv":
+        if self.path == "/slow.pkv" or (self.path.startswith("/slow-") and self.path.endswith(".pkv")):
             body = self.server.pkv
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
@@ -62,7 +62,9 @@ class MockHandler(BaseHTTPRequestHandler):
             print(f"{stamp()} MOCK {json.dumps(event, sort_keys=True)}", flush=True)
             return
 
-        if self.path in ("/fast.pkv", "/r1cs-A.json", "/r1cs-B.json"):
+        if self.path == "/fast.pkv" or self.path.endswith(".pkv") or (
+            self.path.startswith("/r1cs-") and self.path.endswith(".json")
+        ):
             body = self.server.pkv if self.path == "/fast.pkv" else b"local loopback R1CS marker\n"
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")

@@ -1,0 +1,25 @@
+GitHub Actions run: https://github.com/arsh0198/provekit/actions/runs/51392719249
+Job: cancellation-test (158791293048)
+Checked-out commit: 3d76ebd6a17e7bde2ee4115677231555b529c9ee
+Conclusion: success
+All requests and mock servers below used 127.0.0.1 only.
+
+2026-12-23T17:32:24.485+00:00 REQUEST timed_out_A pkvUrl=http://127.0.0.1:35931/slow.pkv r1csUrl=http://127.0.0.1:35931/r1cs-A.json proof_json_sha256=5303eb71cf6e731192266221e90d92867e30488edda8beb49a0f1c4a0a71d395
+2026-12-23T17:32:24.498+00:00 MOCK GET /slow.pkv
+2026-12-23T17:32:26.488+00:00 RESPONSE timed_out_A status=408 body=""
+2026-12-23T17:32:26.489+00:00 REQUEST request_B pkvUrl=http://127.0.0.1:35931/fast.pkv r1csUrl=http://127.0.0.1:35931/r1cs-B.json proof_json_sha256=5303eb71cf6e731192266221e90d92867e30488edda8beb49a0f1c4a0a71d395
+2026-12-23T17:32:26.499+00:00 MOCK GET /fast.pkv
+2026-12-23T17:32:26.500+00:00 MOCK body /fast.pkv bytes=823 sha256=650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b
+2026-12-23T17:32:26.508+00:00 MOCK GET /r1cs-B.json
+2026-12-23T17:32:26.508+00:00 MOCK body /r1cs-B.json bytes=27 sha256=110f60f9875278227cda5227ddfee95ff8221388614ecf3d35ec2683379e4850
+2026-12-23T17:32:26.509+00:00 RESPONSE request_B status=500 body={"error":{"code":"INTERNAL_ERROR","message":"Internal server error","timestamp":"2026-12-23T17:32:26.508925503+00:00"}}
+2026-12-23T17:32:29.498+00:00 MOCK slow body sent /slow.pkv bytes=823 sha256=650395e47a4e52e68012d3b1cb6b8cfa45e22392f8d1f550a933727e6ff2307b
+2026-12-23T17:32:29.506+00:00 MOCK GET /r1cs-A.json
+2026-12-23T17:32:29.506+00:00 MOCK body /r1cs-A.json bytes=27 sha256=110f60f9875278227cda5227ddfee95ff8221388614ecf3d35ec2683379e4850
+2026-12-23T17:32:29.524+00:00 ASSERTIONS=PASS (post-timeout artifact work and semaphore overlap observed)
+
+Observed cache paths from verifier log:
+- A: /tmp/provekit-cancellation-limit-x9ig4xqg/8b372dfcee4638e7ed0edeadb6f524ee09783c4ac504d65e227a12cf0664f5d4/verifier.pkv
+- B: /tmp/provekit-cancellation-limit-x9ig4xqg/a349cf9d42cf57ccbeab34d37e964fca371150da5831faa4e8324a08afd34f49/verifier.pkv
+
+The cache directory was temporary and removed by the harness on exit. The B 500 was from the known unconditional gnark parameter export failure after local downloads; it is not proof-verification evidence.

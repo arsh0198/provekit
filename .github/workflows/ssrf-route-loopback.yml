@@ -83,12 +83,17 @@ jobs:
             target/cancellation-test-fixtures/basic-4.pkv \
             target/cancellation-test-fixtures/basic-4-proof.json \
             | tee cancellation-limit-test.log
+          python3 tooling/verifier-server/tests/resource_lifetime_harness.py \
+            target/release/verifier-server \
+            target/cancellation-test-fixtures/basic-4.pkv \
+            target/cancellation-test-fixtures/basic-4-proof.json \
+            | tee resource-lifetime-test.log
 
       - name: Upload cancellation test log
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verifier-server-cancellation-test-log
-          path: cancellation-limit-test.log
+          name: verifier-server-cancellation-and-lifetime-test-logs
+          path: '*-test.log'
           if-no-files-found: warn
 
