@@ -1,0 +1,58 @@
+services:
+  verifier:
+    build:
+      context: ../..
+      dockerfile: security-lab/ssrf-private-network/Dockerfile
+    environment:
+      VERIFIER_HOST: 0.0.0.0
+      VERIFIER_PORT: 3000
+      VERIFIER_ARTIFACTS_DIR: /tmp/provekit-private-ssrf-artifacts
+      RUST_LOG: info
+    networks:
+      attack_net:
+        ipv4_address: 172.30.240.10
+      private_net:
+        ipv4_address: 172.30.241.10
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  mock-private:
+    image: python:3.12-alpine
+    command: ["python3", "/lab/mock_private.py", "/evidence/mock-service.jsonl", "/fixtures/basic-4.pkv"]
+    networks:
+      private_net:
+        ipv4_address: 172.30.241.20
+    volumes:
+      - ./mock_private.py:/lab/mock_private.py:ro
+      - ${EVIDENCE_DIR:-./evidence}:/evidence
+      - ${FIXTURE_DIR:-./fixtures}:/fixtures:ro
+
+  attacker:
+    image: python:3.12-alpine
+    command: ["python3", "/lab/attacker_runner.py"]
+    depends_on:
+      verifier:
+        condition: service_healthy
+      mock-private:
+        condition: service_started
+    networks:
+      attack_net:
+        ipv4_address: 172.30.240.20
+    volumes:
+      - ./attacker_runner.py:/lab/attacker_runner.py:ro
+      - ${FIXTURE_DIR:-./fixtures}:/fixtures:ro
+
+networks:
+  attack_net:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.240.0/24
+  private_net:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.241.0/24

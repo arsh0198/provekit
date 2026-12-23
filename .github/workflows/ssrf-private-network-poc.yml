@@ -1,0 +1,64 @@
+name: Isolated verifier private-network SSRF PoC
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [investigation/verifier-attack-surface]
+    paths:
+      - '.github/workflows/ssrf-private-network-poc.yml'
+      - 'security-lab/ssrf-private-network/**'
+      - 'tooling/cli/**'
+      - 'noir-examples/basic-4/**'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-poc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain from repository pin
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-03-04
+      - name: Generate and locally verify test proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p security-lab/ssrf-private-network/{fixtures,evidence}
+          cargo run --release --locked --manifest-path tooling/cli/Cargo.toml -- prepare "$GITHUB_WORKSPACE/noir-examples/basic-4" --pkp "$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures/basic-4.pkp" --pkv "$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures/basic-4.pkv"
+          cargo run --release --locked --manifest-path tooling/cli/Cargo.toml -- prove --prover "$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures/basic-4.pkp" --input "$GITHUB_WORKSPACE/noir-examples/basic-4/Prover.toml" --out "$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures/basic-4.np"
+          cargo run --release --locked --manifest-path tooling/cli/Cargo.toml -- verify --verifier "$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures/basic-4.pkv" --proof "$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures/basic-4.np"
+          cargo run --release --locked --manifest-path tooling/verifier-server/Cargo.toml --example proof_to_json -- "$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures/basic-4.np" > security-lab/ssrf-private-network/fixtures/basic-4-proof.json
+          sha256sum security-lab/ssrf-private-network/fixtures/basic-4.{pkv,np} security-lab/ssrf-private-network/fixtures/basic-4-proof.json | tee security-lab/ssrf-private-network/evidence/fixture-sha256.txt
+      - name: Run isolated two-network Docker Compose lab
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd security-lab/ssrf-private-network
+          export EVIDENCE_DIR="$GITHUB_WORKSPACE/security-lab/ssrf-private-network/evidence"
+          export FIXTURE_DIR="$GITHUB_WORKSPACE/security-lab/ssrf-private-network/fixtures"
+          export LAB_RUN_ID="gha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          project="provekit-private-ssrf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() {
+            docker compose -p "$project" -f compose.yml logs --no-color verifier > evidence/verifier.log 2>&1 || true
+            if test -f evidence/mock-service.jsonl; then cat evidence/mock-service.jsonl | tee evidence/mock-service-observations.log; fi
+            docker compose -p "$project" -f compose.yml down --volumes --remove-orphans || true
+          }
+          trap cleanup EXIT
+          docker compose -p "$project" -f compose.yml up -d --build verifier mock-private
+          docker compose -p "$project" -f compose.yml run --rm attacker 2>&1 | tee evidence/attacker.log
+          docker compose -p "$project" -f compose.yml logs --no-color verifier | tee evidence/verifier.log
+          test -s evidence/mock-service.jsonl
+          cat evidence/mock-service.jsonl | tee evidence/mock-service-observations.log
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ssrf-private-network-evidence-${{ github.run_id }}
+          path: |
+            security-lab/ssrf-private-network/evidence/
+            security-lab/ssrf-private-network/fixtures/basic-4-proof.json
+          if-no-files-found: warn
