@@ -1,5 +1,5 @@
 
-name: verifier-server loopback SSRF route test
+name: verifier-server loopback route and cache test
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
       - name: Build actual verifier-server
         run: cargo build --release --locked -p verifier-server
 
-      - name: Exercise POST /verify against loopback mocks
+      - name: Exercise POST /verify and PKV-key cache alias against loopback mocks
         run: |
           set -o pipefail
           python3 tooling/verifier-server/tests/ssrf_loopback_harness.py target/release/verifier-server | tee ssrf-route-test.log
@@ -29,7 +29,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ssrf-route-test-log
+          name: ssrf-route-cache-test-log
           path: ssrf-route-test.log
           if-no-files-found: warn
 

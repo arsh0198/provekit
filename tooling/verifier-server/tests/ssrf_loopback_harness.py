@@ -13,6 +13,7 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -139,6 +140,7 @@ def main() -> int:
     ]
 
     process = None
+    artifact_dir = tempfile.TemporaryDirectory(prefix="provekit-loopback-artifacts-")
 
     try:
         for thread in threads:
@@ -148,9 +150,7 @@ def main() -> int:
         env.update({
             "VERIFIER_HOST": "127.0.0.1",
             "VERIFIER_PORT": str(verifier_port),
-            "VERIFIER_ARTIFACTS_DIR": str(
-                Path("target/ssrf-loopback-artifacts").resolve()
-            ),
+            "VERIFIER_ARTIFACTS_DIR": artifact_dir.name,
             "RUST_LOG": "verifier_server=info,tower_http=info",
         })
 
@@ -244,6 +244,20 @@ def main() -> int:
             result = {
                 "case": name,
                 "started": started,
+                "request": {
+                    "method": "POST",
+                    "path": "/verify",
+                    "pkvUrl": pkv_url,
+                    "r1csUrl": r1cs_url,
+                    "np": {
+                        "public_inputs": [],
+                        "whir_r1cs_proof": {
+                            "narg_string": "",
+                            "hints": "",
+                        },
+                    },
+                    "metadata": {"requestId": name},
+                },
                 "http_status": status,
                 "mock1_gets": artifact.hits[before_a:],
                 "mock2_gets": second.hits[before_b:],
@@ -253,6 +267,57 @@ def main() -> int:
             results.append(result)
             print(
                 f"{stamp()} EVIDENCE "
+                f"{json.dumps(result, sort_keys=True)}",
+                flush=True,
+            )
+
+        # Isolated cache-alias sequence: both requests share the exact PKV URL,
+        # but request B names its R1CS artifact on the second mock server.
+        shared_pkv_url = (
+            f"http://127.0.0.1:{artifact_port}/cache-shared.pkv"
+        )
+        cache_a_url = (
+            f"http://127.0.0.1:{artifact_port}/cache-r1cs-A.json"
+        )
+        cache_b_url = (
+            f"http://127.0.0.1:{second_port}/cache-r1cs-B.json"
+        )
+        cache_results = []
+        for name, r1cs_url in (
+            ("cache_alias_request_A", cache_a_url),
+            ("cache_alias_request_B", cache_b_url),
+        ):
+            before_a = len(artifact.hits)
+            before_b = len(second.hits)
+            started = stamp()
+            status, body = post_verify(
+                verifier_port, name, shared_pkv_url, r1cs_url
+            )
+            result = {
+                "case": name,
+                "started": started,
+                "request": {
+                    "method": "POST",
+                    "path": "/verify",
+                    "pkvUrl": shared_pkv_url,
+                    "r1csUrl": r1cs_url,
+                    "np": {
+                        "public_inputs": [],
+                        "whir_r1cs_proof": {
+                            "narg_string": "",
+                            "hints": "",
+                        },
+                    },
+                    "metadata": {"requestId": name},
+                },
+                "http_status": status,
+                "mock1_gets": artifact.hits[before_a:],
+                "mock2_gets": second.hits[before_b:],
+                "response_body": body.decode(errors="replace"),
+            }
+            cache_results.append(result)
+            print(
+                f"{stamp()} CACHE_ALIAS_EVIDENCE "
                 f"{json.dumps(result, sort_keys=True)}",
                 flush=True,
             )
@@ -279,6 +344,21 @@ def main() -> int:
             hit["path"] == "/direct.pkv"
             for hit in results[4]["mock2_gets"]
         ), "second mock not reached directly"
+        assert any(
+            hit["path"] == "/cache-shared.pkv"
+            for hit in cache_results[0]["mock1_gets"]
+        ), "cache alias request A did not fetch shared PKV"
+        assert any(
+            hit["path"] == "/cache-r1cs-A.json"
+            for hit in cache_results[0]["mock1_gets"]
+        ), "cache alias request A did not fetch R1CS A"
+        assert not cache_results[0]["mock2_gets"], (
+            "cache alias request A unexpectedly reached mock 2"
+        )
+        assert (
+            not cache_results[1]["mock1_gets"]
+            and not cache_results[1]["mock2_gets"]
+        ), "cache alias request B made a GET; expected cached artifact reuse"
 
         print(
             f"{stamp()} SUMMARY "
@@ -310,6 +390,9 @@ def main() -> int:
         for server in servers:
             server.shutdown()
             server.server_close()
+
+        artifact_dir.cleanup()
+        print(f"{stamp()} ARTIFACT_DIR_CLEANUP=done", flush=True)
 
 
 if __name__ == "__main__":
